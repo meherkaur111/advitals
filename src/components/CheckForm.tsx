@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { CampaignInput, PeriodMetrics } from "@/lib/metrics";
@@ -102,6 +102,8 @@ export function CheckForm() {
   const [errors, setErrors] = useState<Record<string, FieldError[]>>({});
   const [history] = useState<HistoryItem[]>(() => readHistory());
   const [submitting, setSubmitting] = useState(false);
+  // True while the form holds untouched sample data, so real usage can be told apart from demos.
+  const usingSample = useRef(false);
 
   const loadSample = () => {
     setDrafts(SAMPLE_CAMPAIGNS.map(toDraft));
@@ -109,16 +111,20 @@ export function CheckForm() {
     setCurrency("INR");
     setErrors({});
     setMode("manual");
+    usingSample.current = true;
     track("sample_loaded");
   };
 
-  const update = (id: string, fn: (d: Draft) => Draft) =>
+  const update = (id: string, fn: (d: Draft) => Draft) => {
+    usingSample.current = false;
     setDrafts((ds) => ds.map((d) => (d.id === id ? fn(d) : d)));
+  };
 
-  const go = (campaigns: CampaignInput[]) => {
+  const go = (campaigns: CampaignInput[], source: "manual" | "csv" = "manual") => {
     setSubmitting(true);
     const hash = encodePayload({ v: 1, currency, label: label.trim() || undefined, campaigns });
     track("check_run");
+    track(source === "csv" ? "check_run_own_csv" : usingSample.current ? "check_run_sample" : "check_run_own_manual");
     router.push(`/report#${hash}`, { scroll: false });
   };
 
@@ -193,6 +199,11 @@ export function CheckForm() {
           </label>
         </div>
 
+        <p className="mt-4 rounded-xl border border-white/80 bg-card px-4 py-3 text-sm text-muted">
+          <span className="font-medium text-ink">Tip:</span> leave out the last 3 days. Meta keeps adding sales to
+          recent days for up to a week after the click, so very recent numbers look worse than they really are.
+        </p>
+
         {mode === "manual" ? (
           <form onSubmit={submitManual} noValidate className="mt-6 space-y-5">
             {drafts.map((d, idx) => (
@@ -230,7 +241,7 @@ export function CheckForm() {
             )}
           </form>
         ) : (
-          <CsvImport onReady={go} submitting={submitting} />
+          <CsvImport onReady={(c) => go(c, "csv")} submitting={submitting} />
         )}
       </div>
 
@@ -381,7 +392,9 @@ function CsvImport({ onReady, submitting }: { onReady: (c: CampaignInput[]) => v
       }
       const [p, c] = await Promise.all([next.previous.text(), next.current.text()]);
       setResult(pairPeriods(parseMetaCsv(p), parseMetaCsv(c)));
+      track("csv_uploaded");
     } catch (e) {
+      track("csv_error");
       setError(e instanceof CsvError ? e.message : "We couldn't read that file. Make sure it's a CSV export from Ads Manager.");
     } finally {
       setBusy(false);
