@@ -100,6 +100,11 @@ const pct = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)}%`;
  * Each lever's share of the log change is scaled to the actual % change in ROAS,
  * so the four impacts add up exactly to the ROAS change.
  */
+/** Meta credits a sale to the day of the click, for up to 7 days afterwards, so the newest days
+ * in any period are still filling in. Any "fewer people bought" verdict should rule this out first. */
+const REPORTING_DELAY_ACTION =
+  "First rule out reporting delay: Meta keeps adding sales to the last few days for up to a week after the click. If your current period ends today or yesterday, re-run it with a period that ended at least 3 days ago";
+
 export function decompose(prev: DerivedMetrics, curr: DerivedMetrics): Decomposition | null {
   const vals = [prev.cpm, curr.cpm, prev.ctr, curr.ctr, prev.cvr, curr.cvr, prev.aov, curr.aov, prev.roas, curr.roas];
   if (vals.some((v) => v === null || v <= 0)) return null;
@@ -182,6 +187,7 @@ export function diagnose(name: string, prevRaw: PeriodMetrics, currRaw: PeriodMe
         `Click-through rate ${dCtr !== null ? pct(dCtr) : "n/a"} (not the problem)`,
       ],
       actions: [
+        REPORTING_DELAY_ACTION,
         "Compare Meta purchases with orders in Shopify or your backend for the same days",
         "Open Events Manager and check the Purchase event for drops, errors or a falling Event Match Quality score",
         "Check for recent site changes: a new theme, checkout app or consent banner often breaks the pixel",
@@ -293,6 +299,7 @@ export function diagnose(name: string, prevRaw: PeriodMetrics, currRaw: PeriodMe
         `CTR ${dCtr !== null ? pct(dCtr) : "n/a"} (holding)`,
       ],
       actions: [
+        REPORTING_DELAY_ACTION,
         "Check whether best-sellers went out of stock or sizes ran out",
         "Look for price increases, a removed discount or higher shipping fees",
         "Test the landing page on a mid-range phone on mobile data; anything over 3 seconds loses buyers",
@@ -308,6 +315,7 @@ export function diagnose(name: string, prevRaw: PeriodMetrics, currRaw: PeriodMe
         "Conversion rate fell alongside click-through. Weaker traffic quality often lowers both, so fix the top of the funnel first and recheck.",
       evidence: [`Conversion rate ${pct(dCvr!)}`, `CTR ${pct(dCtr!)}`],
       actions: [
+        REPORTING_DELAY_ACTION,
         "Refresh creative first, then recheck conversion rate after a week",
         "Check whether the audience shifted to colder people",
       ],
