@@ -13,6 +13,15 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },
+  // Short, shareable launch links that keep channel tracking for Clarity.
+  async redirects() {
+    const launch = (source: string) =>
+      `/?utm_source=${source}&utm_medium=social&utm_campaign=launch`;
+    return [
+      { source: "/li", destination: launch("linkedin"), permanent: false },
+      { source: "/wa", destination: launch("whatsapp"), permanent: false },
+    ];
+  },
 };
 
 export default nextConfig;
